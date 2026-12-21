@@ -1,0 +1,41 @@
+name: 덤담이 자동 생성
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic_hint:
+        description: '주제 힌트 (비워두면 GPT가 알아서)'
+        required: false
+  # 확인 끝나면 아래 주석을 풀면 매일 저녁 8시(KST)에 자동 생성
+  # schedule:
+  #   - cron: '0 11 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow fonttools
+      - name: 대본 생성 + 슬라이드 렌더
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          TOPIC_HINT: ${{ github.event.inputs.topic_hint }}
+        run: python run.py | tee run.log
+      - name: 결과 저장
+        run: |
+          git config user.name "dumdam-bot"
+          git config user.email "dumdam-bot@users.noreply.github.com"
+          git add out data/topics_done.txt
+          git commit -m "새 에피소드: $(tail -1 run.log)" || echo "no changes"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slides
+          path: out/
